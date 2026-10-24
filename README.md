@@ -33,7 +33,9 @@ External Requirements:
 - [ripgrep](https://github.com/BurntSushi/ripgrep#installation),
   [fd-find](https://github.com/sharkdp/fd#installation)
 - [tree-sitter CLI](https://github.com/tree-sitter/tree-sitter/blob/master/crates/cli/README.md#installation)
-- Clipboard tool (xclip/xsel/win32yank or other depending on the platform)
+- Clipboard tool (xclip/xsel/win32yank or other depending on the platform).
+  On a remote Linux host without display (SSH) copying to the clipboard goes via OSC 52 instead,
+  so the local terminal (and any multiplexer in between) must pass OSC 52 through.
 - A [Nerd Font](https://www.nerdfonts.com/): optional, provides various icons
   - if you have it set `vim.g.have_nerd_font` in `init.lua` to true
 - Emoji fonts (Ubuntu only, and only if you want emoji!) `sudo apt install fonts-noto-color-emoji`

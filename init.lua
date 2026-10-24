@@ -118,11 +118,36 @@ do
   -- Don't show the mode, since it's already in the status line
   vim.o.showmode = false
 
-  -- Sync clipboard between OS and Neovim.
-  --  Schedule the setting after `UiEnter` because it can increase startup-time.
-  --  Remove this option if you want your OS clipboard to remain independent.
+  -- The OS clipboard stays independent from Neovim's registers ('clipboard' is not set),
+  -- so deleting with `d`, `c` or `x` doesn't overwrite it.
+  --  Copy/paste to the OS clipboard explicitly with `<leader>y` / `<leader>p` (lua/custom/plugins/remaps.lua).
   --  See `:help 'clipboard'`
-  vim.schedule(function() vim.o.clipboard = 'unnamedplus' end)
+
+  -- On a remote Linux host (SSH, also inside multiplexers like herdr) there is no clipboard tool,
+  -- so copy through the local terminal via OSC 52.
+  --  Forced instead of relying on Nvim's automatic OSC 52 detection: that can fail inside
+  --  multiplexers and would also use OSC 52 for paste.
+  --  $SSH_TTY is not reliable inside multiplexers, therefore check for a missing display instead.
+  --  Paste returns the last clipboard yank instead of querying the terminal: many terminals ignore
+  --  OSC 52 read requests and Nvim would block up to 10s on every `<leader>p`. For the local
+  --  clipboard use the terminal's own paste (e.g. Ctrl+Shift+V). See `:help clipboard-osc52`
+  if vim.fn.has 'linux' == 1 and vim.fn.has 'wsl' == 0 and (vim.env.DISPLAY or '') == '' and (vim.env.WAYLAND_DISPLAY or '') == '' then
+    local osc52 = require 'vim.ui.clipboard.osc52'
+    local last_yank = {}
+    local function copy(reg)
+      local osc52_copy = osc52.copy(reg)
+      return function(lines, regtype)
+        last_yank = { lines, regtype }
+        osc52_copy(lines)
+      end
+    end
+    local function paste() return last_yank end
+    vim.g.clipboard = {
+      name = 'OSC 52 (copy only)',
+      copy = { ['+'] = copy '+', ['*'] = copy '*' },
+      paste = { ['+'] = paste, ['*'] = paste },
+    }
+  end
 
   -- Enable break indent
   vim.o.breakindent = true
